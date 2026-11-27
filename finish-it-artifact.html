@@ -1,0 +1,484 @@
+<title>Finish It</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: summary strip on top, then one column per media type (in progress above, queue below), history and limits folded away at the bottom. */
+:root {
+  --bg: #f3f4f7; --panel: #ffffff; --fg: #17181c; --muted: #636776;
+  --line: #dfe1e8; --accent: #2c5fd4; --accent-fg: #ffffff;
+  --ok: #1d7f49; --warn: #a86a12; --bad: #b8352a; --bar: #e6e8ee;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121318; --panel: #1b1d24; --fg: #e9eaef; --muted: #9a9eac;
+    --line: #2c2f39; --accent: #7aa2f5; --accent-fg: #0f1320;
+    --ok: #55c486; --warn: #e2aa52; --bad: #ef7a6c; --bar: #2a2d37; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121318; --panel: #1b1d24; --fg: #e9eaef; --muted: #9a9eac;
+  --line: #2c2f39; --accent: #7aa2f5; --accent-fg: #0f1320;
+  --ok: #55c486; --warn: #e2aa52; --bad: #ef7a6c; --bar: #2a2d37; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 var(--font-body); }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+h1 { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+h2 { font-size: 17px; margin: 0; }
+h3 { margin: 0 0 6px; font-size: 18px; }
+.tag, .hint { color: var(--muted); margin: 4px 0 0; }
+.hint { font-size: 13px; }
+.status { font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 1.2em; }
+.status.err { color: var(--bad); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.stat b { display: block; font: 700 22px var(--font-display); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+summary { cursor: pointer; font: 500 17px var(--font-display); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+form#add-form { margin-top: 10px; }
+input, select, textarea, button, .btn {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; }
+#add-title { flex: 1 1 220px; min-width: 0; }
+#add-total { width: 190px; max-width: 100%; }
+button, .btn { cursor: pointer; background: var(--panel); }
+button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.danger { color: var(--bad); }
+button.confirming { background: var(--ok); border-color: var(--ok); color: var(--accent-fg); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.col { min-width: 0; margin: 0; }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.count { font: 600 14px var(--font-body); font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 999px; background: var(--bar); }
+.count.full { background: var(--bad); color: var(--accent-fg); }
+.sub { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 6px; }
+.item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.item.stale { border-color: var(--warn); }
+.item .title { font-weight: 600; overflow-wrap: anywhere; }
+.item .meta { color: var(--muted); font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.item .row { margin-top: 8px; gap: 6px; }
+.item .row button { padding: 4px 9px; font-size: 13px; }
+.item input[type=number] { width: 84px; padding: 4px 6px; }
+.bar { height: 6px; background: var(--bar); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.queue-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.queue-item:last-child { border-bottom: 0; }
+.queue-item span { overflow-wrap: anywhere; min-width: 0; }
+.queue-item .row { flex-wrap: nowrap; gap: 4px; }
+.queue-item button { padding: 3px 8px; font-size: 13px; }
+.empty { color: var(--muted); font-size: 13px; font-style: italic; margin: 0; }
+.alerts { display: grid; gap: 8px; margin-bottom: 16px; }
+.alerts:empty { display: none; }
+.alert { border: 1px solid var(--line); border-left: 4px solid var(--warn); background: var(--panel); border-radius: 8px; padding: 10px 12px; }
+.alert.good { border-left-color: var(--ok); }
+.alert .row { margin-top: 6px; }
+.alert button { padding: 3px 9px; font-size: 13px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td { font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.fin { color: var(--ok); } .drp { color: var(--bad); }
+.limit-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.limit-row label { width: 64px; }
+.limit-row input { width: 70px; }
+.data-row { margin-top: 14px; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); max-width: 420px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog textarea { width: 100%; margin-top: 8px; }
+dialog .row { margin-top: 10px; justify-content: flex-end; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .25s ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Finish It</h1>
+    <p class="tag">Finish or drop something before you start something new.</p>
+    <p id="status" class="status" role="status">Loading your list…</p>
+  </header>
+
+  <div id="stats" class="stats"></div>
+  <div id="alerts" class="alerts"></div>
+
+  <section class="panel">
+    <h2>Add something</h2>
+    <form id="add-form" class="row">
+      <input id="add-title" placeholder="Title" required maxlength="120" aria-label="Title">
+      <select id="add-cat" aria-label="Type"></select>
+      <input id="add-total" type="number" min="1" aria-label="Total length (optional)">
+      <button type="submit" class="primary">Add to queue</button>
+    </form>
+    <p class="hint">New things go into the queue. Starting one is a separate decision.</p>
+  </section>
+
+  <section id="board" class="board"></section>
+
+  <section class="panel">
+    <details>
+      <summary>History</summary>
+      <div id="history"></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <details>
+      <summary>Limits and backup</summary>
+      <p class="hint">Lowering a limit takes effect immediately. Raising one takes 7 days.</p>
+      <div id="limits"></div>
+      <div class="row data-row">
+        <button id="export" type="button">Export backup</button>
+        <label class="btn" for="import">Import backup</label>
+        <input id="import" type="file" accept="application/json,.json" hidden>
+      </div>
+    </details>
+  </section>
+</div>
+
+<dialog id="drop-dialog">
+  <form method="dialog" id="drop-form">
+    <h3>Drop <span id="drop-title"></span>?</h3>
+    <p class="hint">Dropping is fine. Leaving it half-done for ever isn't. Say why.</p>
+    <textarea id="drop-reason" rows="3" placeholder="e.g. Not enjoying it after 10 hours" aria-label="Reason for dropping"></textarea>
+    <div class="row">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" id="drop-ok" class="danger" disabled>Drop it</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="import-dialog">
+  <form method="dialog">
+    <h3>Replace your list?</h3>
+    <p class="hint" id="import-text"></p>
+    <div class="row">
+      <button value="cancel">Cancel</button>
+      <button value="ok" class="danger">Replace</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+
+const DAY = 86400000;
+const STALE_DAYS = 14, RAISE_WAIT_DAYS = 7, SUGGEST_DAYS = 30;
+const LOCAL_KEY = 'finishit:v1';
+const CATS = {
+  game: { label: 'Games', one: 'Game', unit: 'hours', limit: 4 },
+  show: { label: 'Shows', one: 'Show', unit: 'episodes', limit: 4 },
+  book: { label: 'Books', one: 'Book', unit: 'pages', limit: 3 },
+  film: { label: 'Films', one: 'Film', unit: 'minutes', limit: 3 },
+};
+
+let state = normalise(null);
+let docRef = null, readOnly = false, writing = false, dirty = false;
+
+// ---------- state ----------
+function normalise(s) {
+  s = s && Array.isArray(s.items) ? JSON.parse(JSON.stringify(s)) : { items: [], limits: {} };
+  const now = Date.now();
+  s.limits = s.limits || {};
+  for (const c in CATS) {
+    s.limits[c] = Object.assign({ value: CATS[c].limit, pending: null, lastAtLimit: now, changedAt: now }, s.limits[c] || {});
+  }
+  s.items = s.items.filter(i => i && i.id && CATS[i.cat]);
+  return s;
+}
+const active = c => state.items.filter(i => i.status === 'active' && (!c || i.cat === c));
+const canStart = c => active(c).length < state.limits[c].value;
+
+function applyPending() {
+  const now = Date.now();
+  for (const c in CATS) {
+    const L = state.limits[c];
+    if (L.pending && L.pending.at <= now) { L.value = L.pending.value; L.pending = null; L.changedAt = now; }
+  }
+}
+function markAtLimit() {
+  const now = Date.now();
+  for (const c in CATS) if (active(c).length >= state.limits[c].value) state.limits[c].lastAtLimit = now;
+}
+function act(fn) {
+  if (readOnly) { setStatus('This list is read-only for you.', true); return; }
+  applyPending(); markAtLimit();
+  fn();
+  applyPending(); markAtLimit();
+  render(); save();
+}
+
+// ---------- storage ----------
+function setStatus(msg, err) {
+  const el = document.getElementById('status');
+  el.textContent = msg; el.classList.toggle('err', !!err);
+}
+async function save() {
+  if (!docRef) {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
+    return;
+  }
+  dirty = true;
+  if (writing) return;
+  writing = true;
+  while (dirty) {
+    dirty = false;
+    try { await docRef.set(JSON.parse(JSON.stringify(state))); setStatus('Saved.'); }
+    catch (e) {
+      if (e && e.code === 'invalid_argument') { readOnly = true; setStatus('You can view this list but not change it.', true); }
+      else if (e && e.code === 'quota_exceeded') setStatus('Storage is full. Export a backup and clear old history.', true);
+      else setStatus('Could not save that change. Check your connection and try again.', true);
+    }
+  }
+  writing = false;
+}
+async function initStore() {
+  let db = null, user = null;
+  try {
+    if (window.claude && window.claude.use) [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+  } catch (e) {}
+  const uid = user ? await user.id().catch(() => null) : null;
+  if (!db || !uid) {
+    try { state = normalise(JSON.parse(localStorage.getItem(LOCAL_KEY))); } catch (e) {}
+    applyPending(); render();
+    setStatus('Saving to this browser only. Sign in to claude.ai to keep your list safely.');
+    return;
+  }
+  docRef = db.doc('data/users/' + uid + '/finishit');
+  const timer = setTimeout(() => setStatus("Can't reach your saved list yet. Changes may not be saved.", true), 10000);
+  docRef.onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if (!writing && !dirty) setStatus(''); }
+    if (writing || dirty) return;
+    state = normalise(snap.exists ? snap.data() : null);
+    applyPending(); render();
+  }, err => {
+    clearTimeout(timer);
+    setStatus(err && err.code === 'revoked' ? 'Access to this list has ended.' : 'Lost the connection to your saved list. Reload to reconnect.', true);
+  });
+}
+
+// ---------- actions ----------
+const find = id => state.items.find(i => i.id === id);
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+function addItem(title, cat, total) {
+  act(() => state.items.push({ id: newId(), title, cat, total: total || null, current: 0, status: 'queue',
+    addedAt: Date.now(), startedAt: null, touchedAt: null, closedAt: null, reason: null }));
+}
+function start(id) {
+  const it = find(id); if (!it || !canStart(it.cat)) return;
+  act(() => { it.status = 'active'; it.startedAt = it.touchedAt = Date.now(); });
+}
+function setProgress(id, v) {
+  const it = find(id); if (!it) return;
+  v = Math.max(0, Number(v) || 0); if (it.total) v = Math.min(v, it.total);
+  act(() => { it.current = v; it.touchedAt = Date.now(); });
+}
+function finish(id) {
+  const it = find(id); if (!it) return;
+  act(() => { it.status = 'finished'; it.closedAt = Date.now(); if (it.total) it.current = it.total; });
+  setStatus(`Finished ${it.title}.`);
+}
+function drop(id, reason) {
+  const it = find(id); if (!it) return;
+  act(() => { it.status = 'dropped'; it.reason = reason; it.closedAt = Date.now(); });
+}
+function setLimit(c, v) {
+  v = Math.max(1, Math.floor(Number(v) || 1));
+  act(() => {
+    const L = state.limits[c];
+    if (v < L.value) { L.value = v; L.pending = null; L.changedAt = Date.now(); }
+    else if (v > L.value) L.pending = { value: v, at: Date.now() + RAISE_WAIT_DAYS * DAY };
+    else L.pending = null;
+  });
+}
+
+// ---------- render ----------
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmtDate = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const daysSince = t => Math.floor((Date.now() - t) / DAY);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const isStale = it => it.status === 'active' && daysSince(it.touchedAt || it.startedAt) >= STALE_DAYS;
+
+function renderStats() {
+  const closed = state.items.filter(i => i.closedAt);
+  const fin = closed.filter(i => i.status === 'finished').length;
+  const now = new Date(), monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const act = active().sort((a, b) => a.startedAt - b.startedAt);
+  const oldest = act[0];
+  document.getElementById('stats').innerHTML = [
+    [act.length, 'in progress'],
+    [fin, 'finished'],
+    [closed.length ? Math.round(fin / closed.length * 100) + '%' : '–', 'finish rate'],
+    [closed.filter(i => i.closedAt >= monthStart).length, 'closed this month'],
+    [oldest ? plural(daysSince(oldest.startedAt), 'day') : '–', oldest ? 'oldest: ' + esc(oldest.title) : 'oldest in progress'],
+  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+function renderAlerts() {
+  const out = [];
+  for (const it of state.items.filter(isStale)) {
+    out.push(`<div class="alert"><b>${esc(it.title)}</b> hasn't been touched in ${plural(daysSince(it.touchedAt || it.startedAt), 'day')}. Still going, or drop it?
+      <div class="row"><button data-act="touch" data-id="${it.id}">Still going</button>
+      <button data-act="finish" data-id="${it.id}">Finished</button>
+      <button class="danger" data-act="drop" data-id="${it.id}">Drop</button></div></div>`);
+  }
+  for (const c in CATS) {
+    const L = state.limits[c];
+    if (L.pending) {
+      out.push(`<div class="alert">${CATS[c].label} limit rises to ${L.pending.value} on ${fmtDate(L.pending.at)}.
+        <div class="row"><button data-act="cancel-raise" data-cat="${c}">Cancel the rise</button></div></div>`);
+    } else if (L.value > 1 && active(c).length < L.value && Date.now() - Math.max(L.lastAtLimit, L.changedAt) >= SUGGEST_DAYS * DAY) {
+      out.push(`<div class="alert good">You've stayed under your ${CATS[c].label.toLowerCase()} limit for ${SUGGEST_DAYS}+ days. Lower it to ${L.value - 1}?
+        <div class="row"><button data-act="lower" data-cat="${c}">Lower to ${L.value - 1}</button></div></div>`);
+    }
+  }
+  document.getElementById('alerts').innerHTML = out.join('');
+}
+
+function renderBoard() {
+  document.getElementById('board').innerHTML = Object.entries(CATS).map(([c, meta]) => {
+    const act = active(c), lim = state.limits[c].value, full = act.length >= lim;
+    const queue = state.items.filter(i => i.status === 'queue' && i.cat === c);
+    const activeHtml = act.length ? act.map(it => {
+      const pct = it.total ? Math.round(it.current / it.total * 100) : 0;
+      const left = it.total ? `${it.total - it.current} ${meta.unit} left` : `${it.current} ${meta.unit} so far`;
+      return `<div class="item${isStale(it) ? ' stale' : ''}">
+        <div class="title">${esc(it.title)}</div>
+        <div class="meta">Started ${fmtDate(it.startedAt)} · ${left}</div>
+        ${it.total ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+        <div class="row">
+          <input id="prog-${it.id}" type="number" min="0" ${it.total ? `max="${it.total}"` : ''} value="${it.current}" data-act="progress" data-id="${it.id}" aria-label="${esc(meta.unit)} done on ${esc(it.title)}">
+          <button data-act="finish" data-id="${it.id}">Finished</button>
+          <button class="danger" data-act="drop" data-id="${it.id}">Drop</button>
+        </div></div>`;
+    }).join('') : `<p class="empty">Nothing in progress.</p>`;
+    const queueHtml = queue.length ? queue.map(it => `<div class="queue-item"><span>${esc(it.title)}</span>
+        <div class="row"><button class="primary" data-act="start" data-id="${it.id}" ${full ? 'disabled title="Limit reached. Finish or drop something first."' : ''}>Start</button>
+        <button data-act="remove" data-id="${it.id}" aria-label="Remove ${esc(it.title)} from queue">✕</button></div></div>`).join('')
+      : `<p class="empty">Queue empty.</p>`;
+    return `<div class="panel col">
+      <div class="col-head"><h2>${meta.label}</h2><span class="count${full ? ' full' : ''}" title="${full ? 'At limit' : 'In progress / limit'}">${act.length}/${lim}</span></div>
+      <div class="sub">In progress</div>${activeHtml}
+      <div class="sub">Up next</div>${queueHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const closed = state.items.filter(i => i.closedAt).sort((a, b) => b.closedAt - a.closedAt);
+  document.getElementById('history').innerHTML = closed.length ? `<div class="table-wrap"><table>
+    <tr><th>Title</th><th>Type</th><th>Result</th><th>Date</th><th>Took</th></tr>
+    ${closed.map(i => `<tr><td>${esc(i.title)}${i.reason ? `<div class="hint">${esc(i.reason)}</div>` : ''}</td>
+      <td>${CATS[i.cat].one}</td>
+      <td class="${i.status === 'finished' ? 'fin' : 'drp'}">${i.status === 'finished' ? 'Finished' : 'Dropped'}</td>
+      <td>${fmtDate(i.closedAt)}</td>
+      <td>${i.startedAt ? plural(Math.max(1, Math.ceil((i.closedAt - i.startedAt) / DAY)), 'day') : '–'}</td></tr>`).join('')}
+  </table></div>` : `<p class="empty">Nothing finished or dropped yet.</p>`;
+}
+
+function renderLimits() {
+  document.getElementById('limits').innerHTML = Object.entries(CATS).map(([c, meta]) => {
+    const L = state.limits[c];
+    return `<div class="limit-row"><label for="lim-${c}">${meta.label}</label>
+      <input id="lim-${c}" type="number" min="1" value="${L.pending ? L.pending.value : L.value}">
+      <button data-act="set-limit" data-cat="${c}">Set</button>
+      <span class="hint">Now ${L.value}${L.pending ? ` → ${L.pending.value} on ${fmtDate(L.pending.at)}` : ''}</span></div>`;
+  }).join('');
+}
+
+function render() { renderStats(); renderAlerts(); renderBoard(); renderHistory(); renderLimits(); }
+
+// ---------- events ----------
+const catSel = document.getElementById('add-cat');
+catSel.innerHTML = Object.entries(CATS).map(([c, m]) => `<option value="${c}">${m.one}</option>`).join('');
+const totalInput = document.getElementById('add-total');
+const syncUnit = () => { totalInput.placeholder = `Total ${CATS[catSel.value].unit} (optional)`; };
+catSel.addEventListener('change', syncUnit); syncUnit();
+
+document.getElementById('add-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = document.getElementById('add-title');
+  const title = t.value.trim(); if (!title) return;
+  addItem(title, catSel.value, Number(totalInput.value) || null);
+  t.value = ''; totalInput.value = ''; t.focus();
+});
+
+const dropDlg = document.getElementById('drop-dialog');
+const reasonEl = document.getElementById('drop-reason');
+let dropId = null;
+reasonEl.addEventListener('input', () => { document.getElementById('drop-ok').disabled = reasonEl.value.trim().length < 3; });
+dropDlg.addEventListener('close', () => {
+  const reason = reasonEl.value.trim();
+  if (dropDlg.returnValue === 'ok' && dropId && reason.length >= 3) drop(dropId, reason);
+  dropId = null;
+});
+
+let confirmTimer = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const { act: a, id, cat } = b.dataset;
+  if (a === 'start') start(id);
+  else if (a === 'finish') {
+    if (b.classList.contains('confirming')) { clearTimeout(confirmTimer); finish(id); }
+    else {
+      document.querySelectorAll('button.confirming').forEach(x => { x.classList.remove('confirming'); x.textContent = 'Finished'; });
+      b.classList.add('confirming'); b.textContent = 'Confirm';
+      clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(() => { b.classList.remove('confirming'); b.textContent = 'Finished'; }, 4000);
+    }
+  }
+  else if (a === 'drop') {
+    dropId = id;
+    document.getElementById('drop-title').textContent = find(id).title;
+    reasonEl.value = ''; document.getElementById('drop-ok').disabled = true;
+    dropDlg.showModal(); reasonEl.focus();
+  }
+  else if (a === 'touch') { const it = find(id); if (it) act(() => { it.touchedAt = Date.now(); }); }
+  else if (a === 'remove') act(() => { state.items = state.items.filter(i => !(i.id === id && i.status === 'queue')); });
+  else if (a === 'lower') setLimit(cat, state.limits[cat].value - 1);
+  else if (a === 'cancel-raise') act(() => { state.limits[cat].pending = null; });
+  else if (a === 'set-limit') setLimit(cat, document.getElementById('lim-' + cat).value);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.act === 'progress') setProgress(el.dataset.id, el.value);
+});
+
+document.getElementById('export').addEventListener('click', async () => {
+  const data = JSON.stringify(state, null, 2);
+  const filename = `finish-it-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  let dl = null;
+  try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) {}
+  if (!dl) { setStatus("Backups can't be saved from this view. Open the page in a browser to export.", true); return; }
+  try { await dl.save({ filename, data: new Blob([data], { type: 'application/json' }) }); setStatus('Backup exported.'); }
+  catch (e) { if (e && e.code !== 'declined' && e.code !== 'cancelled') setStatus('Could not save the backup file.', true); }
+});
+
+const importDlg = document.getElementById('import-dialog');
+let pendingImport = null;
+document.getElementById('import').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!s || !Array.isArray(s.items)) throw new Error('bad');
+    pendingImport = s;
+    document.getElementById('import-text').textContent = `This replaces everything on your list with the backup (${plural(s.items.length, 'item')}).`;
+    importDlg.showModal();
+  } catch (err) { setStatus('That file is not a Finish It backup.', true); }
+});
+importDlg.addEventListener('close', () => {
+  if (importDlg.returnValue === 'ok' && pendingImport) { const s = pendingImport; act(() => { state = normalise(s); }); setStatus('Backup imported.'); }
+  pendingImport = null;
+});
+
+render();
+initStore();
+</script>
