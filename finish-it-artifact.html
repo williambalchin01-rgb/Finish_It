@@ -97,30 +97,49 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog textarea { width: 100%; margin-top: 8px; }
 dialog .row { margin-top: 10px; justify-content: flex-end; }
 @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .25s ease; } }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.add-btn { padding: 10px 16px; font-weight: 600; }
+.field { display: grid; gap: 4px; margin-top: 12px; }
+.field > span { font-size: 13px; font-weight: 600; }
+.field input, .field select { width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg label { padding: 6px 14px; cursor: pointer; font-size: 14px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-fg); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.time-pair { display: flex; gap: 8px; align-items: center; }
+.time-pair input { width: 90px; }
+.time-pair.small input { width: 58px; padding: 4px 6px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--bar); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 24px; margin-top: 8px; }
+.watch-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.watch-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ok); flex: none; }
+.watch-item span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.watch-item.done label { color: var(--muted); text-decoration: line-through; }
+.watch-item button { padding: 2px 8px; font-size: 13px; }
+.watch-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.watch-head .hint { margin: 0; }
 </style>
 
 <div class="wrap">
-  <header>
-    <h1>Finish It</h1>
-    <p class="tag">Finish or drop something before you start something new.</p>
-    <p id="status" class="status" role="status">Loading your list…</p>
+  <header class="topbar">
+    <div>
+      <h1>Finish It</h1>
+      <p class="tag">Finish or drop something before you start something new.</p>
+      <p id="status" class="status" role="status">Loading your list…</p>
+    </div>
+    <button id="open-add" type="button" class="primary add-btn">+ Add</button>
   </header>
 
   <div id="stats" class="stats"></div>
   <div id="alerts" class="alerts"></div>
 
-  <section class="panel">
-    <h2>Add something</h2>
-    <form id="add-form" class="row">
-      <input id="add-title" placeholder="Title" required maxlength="120" aria-label="Title">
-      <select id="add-cat" aria-label="Type"></select>
-      <input id="add-total" type="number" min="1" aria-label="Total length (optional)">
-      <button type="submit" class="primary">Add to queue</button>
-    </form>
-    <p class="hint">New things go into the queue. Starting one is a separate decision.</p>
-  </section>
-
   <section id="board" class="board"></section>
+
+  <section class="panel">
+    <div class="watch-head"><h2>Film watchlist</h2><p class="hint" id="watch-count"></p></div>
+    <div id="watchlist"></div>
+  </section>
 
   <section class="panel">
     <details>
@@ -142,6 +161,68 @@ dialog .row { margin-top: 10px; justify-content: flex-end; }
     </details>
   </section>
 </div>
+
+<dialog id="add-dialog">
+  <form id="add-form">
+    <h3>Add to your list</h3>
+    <label class="field"><span>Name</span>
+      <input id="add-title" maxlength="120" autocomplete="off">
+    </label>
+    <label class="field"><span>Type</span>
+      <select id="add-cat">
+        <option value="book">Book</option>
+        <option value="show">Show</option>
+        <option value="game">Game</option>
+        <option value="film">Film (watchlist)</option>
+      </select>
+    </label>
+
+    <div data-for="book">
+      <div class="field"><span>How are you getting through it?</span>
+        <div class="seg">
+          <label><input type="radio" name="book-format" value="read" checked> Reading</label>
+          <label><input type="radio" name="book-format" value="listen"> Listening</label>
+        </div>
+      </div>
+      <label class="field" data-format="read"><span>Pages</span>
+        <input id="add-pages" type="number" min="1" placeholder="e.g. 384">
+      </label>
+      <div class="field" data-format="listen"><span>Length</span>
+        <div class="time-pair">
+          <input id="add-hours" type="number" min="0" placeholder="Hours" aria-label="Hours">
+          <input id="add-mins" type="number" min="0" max="59" placeholder="Mins" aria-label="Minutes">
+        </div>
+      </div>
+    </div>
+
+    <label class="field" data-for="show"><span>Number of episodes</span>
+      <input id="add-eps" type="number" min="1" placeholder="e.g. 24">
+    </label>
+
+    <div data-for="game">
+      <div class="field"><span>Kind of game</span>
+        <div class="seg">
+          <label><input type="radio" name="game-kind" value="story" checked> Story</label>
+          <label><input type="radio" name="game-kind" value="open"> Open-ended</label>
+        </div>
+      </div>
+      <label class="field" data-kind="story"><span>Estimated hours (optional)</span>
+        <input id="add-game-hours" type="number" min="1" placeholder="e.g. 30">
+      </label>
+      <label class="field" data-kind="open"><span>Your goal (optional)</span>
+        <input id="add-goal" maxlength="120" placeholder="e.g. Main quest, or 40 hours">
+      </label>
+      <p class="hint" data-kind="open">Open-ended games still use a slot. Close it as "Played out" when you're done with it.</p>
+    </div>
+
+    <p class="hint" data-for="film">Films go on your watchlist. No limits there.</p>
+    <p id="add-error" class="status err"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button type="button" id="add-cancel">Cancel</button>
+      <button type="submit" class="primary" id="add-submit">Add to queue</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="drop-dialog">
   <form method="dialog" id="drop-form">
@@ -173,10 +254,9 @@ const DAY = 86400000;
 const STALE_DAYS = 14, RAISE_WAIT_DAYS = 7, SUGGEST_DAYS = 30;
 const LOCAL_KEY = 'finishit:v1';
 const CATS = {
-  game: { label: 'Games', one: 'Game', unit: 'hours', limit: 4 },
-  show: { label: 'Shows', one: 'Show', unit: 'episodes', limit: 4 },
-  book: { label: 'Books', one: 'Book', unit: 'pages', limit: 3 },
-  film: { label: 'Films', one: 'Film', unit: 'minutes', limit: 3 },
+  book: { label: 'Books', one: 'Book', limit: 3 },
+  show: { label: 'Shows', one: 'Show', limit: 4 },
+  game: { label: 'Games', one: 'Game', limit: 4 },
 };
 
 let state = normalise(null);
@@ -184,17 +264,30 @@ let docRef = null, readOnly = false, writing = false, dirty = false;
 
 // ---------- state ----------
 function normalise(s) {
-  s = s && Array.isArray(s.items) ? JSON.parse(JSON.stringify(s)) : { items: [], limits: {} };
+  s = s && Array.isArray(s.items) ? JSON.parse(JSON.stringify(s)) : { items: [], limits: {}, watchlist: [] };
   const now = Date.now();
+  s.watchlist = Array.isArray(s.watchlist) ? s.watchlist : [];
+  // Films used to be tracked items; they now live on the watchlist.
+  for (const f of s.items.filter(i => i && i.cat === 'film')) {
+    s.watchlist.push({ id: f.id, title: f.title, watched: f.status === 'finished', addedAt: f.addedAt || now, watchedAt: f.status === 'finished' ? f.closedAt : null });
+  }
+  s.items = s.items.filter(i => i && i.id && CATS[i.cat]);
+  for (const i of s.items) {
+    if (i.cat === 'book' && !i.format) i.format = 'read';
+    if (i.cat === 'game' && !i.kind) i.kind = 'story';
+  }
   s.limits = s.limits || {};
+  delete s.limits.film;
   for (const c in CATS) {
     s.limits[c] = Object.assign({ value: CATS[c].limit, pending: null, lastAtLimit: now, changedAt: now }, s.limits[c] || {});
   }
-  s.items = s.items.filter(i => i && i.id && CATS[i.cat]);
   return s;
 }
 const active = c => state.items.filter(i => i.status === 'active' && (!c || i.cat === c));
 const canStart = c => active(c).length < state.limits[c].value;
+const isTime = it => it.cat === 'book' && it.format === 'listen';
+const isOpen = it => it.cat === 'game' && it.kind === 'open';
+const unitOf = it => it.cat === 'show' ? 'episodes' : it.cat === 'game' ? 'hours' : it.format === 'listen' ? 'minutes' : 'pages';
 
 function applyPending() {
   const now = Date.now();
@@ -268,23 +361,19 @@ async function initStore() {
 const find = id => state.items.find(i => i.id === id);
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-function addItem(title, cat, total) {
-  act(() => state.items.push({ id: newId(), title, cat, total: total || null, current: 0, status: 'queue',
-    addedAt: Date.now(), startedAt: null, touchedAt: null, closedAt: null, reason: null }));
-}
 function start(id) {
   const it = find(id); if (!it || !canStart(it.cat)) return;
   act(() => { it.status = 'active'; it.startedAt = it.touchedAt = Date.now(); });
 }
 function setProgress(id, v) {
   const it = find(id); if (!it) return;
-  v = Math.max(0, Number(v) || 0); if (it.total) v = Math.min(v, it.total);
+  v = Math.max(0, Math.round(Number(v) || 0)); if (it.total) v = Math.min(v, it.total);
   act(() => { it.current = v; it.touchedAt = Date.now(); });
 }
 function finish(id) {
   const it = find(id); if (!it) return;
-  act(() => { it.status = 'finished'; it.closedAt = Date.now(); if (it.total) it.current = it.total; });
-  setStatus(`Finished ${it.title}.`);
+  act(() => { it.status = isOpen(it) ? 'retired' : 'finished'; it.closedAt = Date.now(); if (it.total) it.current = it.total; });
+  setStatus(`${isOpen(it) ? 'Played out' : 'Finished'}: ${it.title}.`);
 }
 function drop(id, reason) {
   const it = find(id); if (!it) return;
@@ -300,23 +389,47 @@ function setLimit(c, v) {
   });
 }
 
-// ---------- render ----------
+// ---------- formatting ----------
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const fmtDate = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const daysSince = t => Math.floor((Date.now() - t) / DAY);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const fmtMins = m => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`; };
 const isStale = it => it.status === 'active' && daysSince(it.touchedAt || it.startedAt) >= STALE_DAYS;
+const closedOk = i => i.status === 'finished' || i.status === 'retired';
 
+function amount(it, n) {
+  if (isTime(it)) return fmtMins(n);
+  const u = unitOf(it);
+  return `${n} ${n === 1 ? u.replace(/s$/, '') : u}`;
+}
+function progressText(it) {
+  if (isOpen(it)) return `${amount(it, it.current)} played${it.goal ? ` · goal: ${esc(it.goal)}` : ''}`;
+  if (it.total) return `${amount(it, it.total - it.current)} left of ${amount(it, it.total)}`;
+  return `${amount(it, it.current)} so far`;
+}
+function lengthLabel(it) {
+  if (isOpen(it)) return 'open-ended';
+  if (!it.total) return '';
+  return amount(it, it.total);
+}
+function badge(it) {
+  if (it.cat === 'book') return `<span class="badge">${it.format === 'listen' ? 'Audiobook' : 'Reading'}</span>`;
+  if (it.cat === 'game') return `<span class="badge">${it.kind === 'open' ? 'Open-ended' : 'Story'}</span>`;
+  return '';
+}
+
+// ---------- render ----------
 function renderStats() {
   const closed = state.items.filter(i => i.closedAt);
-  const fin = closed.filter(i => i.status === 'finished').length;
+  const ok = closed.filter(closedOk).length;
   const now = new Date(), monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const act = active().sort((a, b) => a.startedAt - b.startedAt);
   const oldest = act[0];
   document.getElementById('stats').innerHTML = [
     [act.length, 'in progress'],
-    [fin, 'finished'],
-    [closed.length ? Math.round(fin / closed.length * 100) + '%' : '–', 'finish rate'],
+    [ok, 'finished or played out'],
+    [closed.length ? Math.round(ok / closed.length * 100) + '%' : '–', 'finish rate'],
     [closed.filter(i => i.closedAt >= monthStart).length, 'closed this month'],
     [oldest ? plural(daysSince(oldest.startedAt), 'day') : '–', oldest ? 'oldest: ' + esc(oldest.title) : 'oldest in progress'],
   ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -327,7 +440,7 @@ function renderAlerts() {
   for (const it of state.items.filter(isStale)) {
     out.push(`<div class="alert"><b>${esc(it.title)}</b> hasn't been touched in ${plural(daysSince(it.touchedAt || it.startedAt), 'day')}. Still going, or drop it?
       <div class="row"><button data-act="touch" data-id="${it.id}">Still going</button>
-      <button data-act="finish" data-id="${it.id}">Finished</button>
+      <button data-act="finish" data-id="${it.id}" data-label="${isOpen(it) ? 'Played out' : 'Finished'}">${isOpen(it) ? 'Played out' : 'Finished'}</button>
       <button class="danger" data-act="drop" data-id="${it.id}">Drop</button></div></div>`);
   }
   for (const c in CATS) {
@@ -343,24 +456,35 @@ function renderAlerts() {
   document.getElementById('alerts').innerHTML = out.join('');
 }
 
+function progressInput(it) {
+  if (isTime(it)) {
+    const h = Math.floor(it.current / 60), m = it.current % 60;
+    return `<div class="time-pair small">
+      <input id="ph-${it.id}" type="number" min="0" value="${h}" data-act="progress" data-id="${it.id}" aria-label="Hours listened to ${esc(it.title)}">h
+      <input id="pm-${it.id}" type="number" min="0" max="59" value="${m}" data-act="progress" data-id="${it.id}" aria-label="Minutes listened to ${esc(it.title)}">m
+    </div>`;
+  }
+  return `<input id="p-${it.id}" type="number" min="0" ${it.total ? `max="${it.total}"` : ''} value="${it.current}" data-act="progress" data-id="${it.id}" aria-label="${unitOf(it)} done on ${esc(it.title)}">`;
+}
+
 function renderBoard() {
   document.getElementById('board').innerHTML = Object.entries(CATS).map(([c, meta]) => {
     const act = active(c), lim = state.limits[c].value, full = act.length >= lim;
     const queue = state.items.filter(i => i.status === 'queue' && i.cat === c);
     const activeHtml = act.length ? act.map(it => {
-      const pct = it.total ? Math.round(it.current / it.total * 100) : 0;
-      const left = it.total ? `${it.total - it.current} ${meta.unit} left` : `${it.current} ${meta.unit} so far`;
+      const pct = it.total && !isOpen(it) ? Math.round(it.current / it.total * 100) : 0;
+      const doneLabel = isOpen(it) ? 'Played out' : 'Finished';
       return `<div class="item${isStale(it) ? ' stale' : ''}">
-        <div class="title">${esc(it.title)}</div>
-        <div class="meta">Started ${fmtDate(it.startedAt)} · ${left}</div>
-        ${it.total ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+        <div class="title">${esc(it.title)}${badge(it)}</div>
+        <div class="meta">Started ${fmtDate(it.startedAt)} · ${progressText(it)}</div>
+        ${it.total && !isOpen(it) ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
         <div class="row">
-          <input id="prog-${it.id}" type="number" min="0" ${it.total ? `max="${it.total}"` : ''} value="${it.current}" data-act="progress" data-id="${it.id}" aria-label="${esc(meta.unit)} done on ${esc(it.title)}">
-          <button data-act="finish" data-id="${it.id}">Finished</button>
+          ${progressInput(it)}
+          <button data-act="finish" data-id="${it.id}" data-label="${doneLabel}">${doneLabel}</button>
           <button class="danger" data-act="drop" data-id="${it.id}">Drop</button>
         </div></div>`;
     }).join('') : `<p class="empty">Nothing in progress.</p>`;
-    const queueHtml = queue.length ? queue.map(it => `<div class="queue-item"><span>${esc(it.title)}</span>
+    const queueHtml = queue.length ? queue.map(it => `<div class="queue-item"><span>${esc(it.title)}${badge(it)}${lengthLabel(it) ? `<span class="hint"> · ${lengthLabel(it)}</span>` : ''}</span>
         <div class="row"><button class="primary" data-act="start" data-id="${it.id}" ${full ? 'disabled title="Limit reached. Finish or drop something first."' : ''}>Start</button>
         <button data-act="remove" data-id="${it.id}" aria-label="Remove ${esc(it.title)} from queue">✕</button></div></div>`).join('')
       : `<p class="empty">Queue empty.</p>`;
@@ -372,15 +496,28 @@ function renderBoard() {
   }).join('');
 }
 
+function renderWatchlist() {
+  const list = state.watchlist.slice().sort((a, b) => (a.watched - b.watched) || (a.watched ? (b.watchedAt || 0) - (a.watchedAt || 0) : a.addedAt - b.addedAt));
+  const seen = list.filter(f => f.watched).length;
+  document.getElementById('watch-count').textContent = list.length ? `${seen} of ${list.length} watched` : '';
+  document.getElementById('watchlist').innerHTML = list.length ? `<div class="watch-grid">${list.map(f => `
+    <div class="watch-item${f.watched ? ' done' : ''}">
+      <input type="checkbox" id="w-${f.id}" data-act="watched" data-id="${f.id}" ${f.watched ? 'checked' : ''}>
+      <span><label for="w-${f.id}">${esc(f.title)}</label>${f.watched && f.watchedAt ? `<span class="hint"> · ${fmtDate(f.watchedAt)}</span>` : ''}</span>
+      <button data-act="remove-film" data-id="${f.id}" aria-label="Remove ${esc(f.title)}">✕</button>
+    </div>`).join('')}</div>` : `<p class="empty">No films yet. Use + Add and pick Film.</p>`;
+}
+
 function renderHistory() {
   const closed = state.items.filter(i => i.closedAt).sort((a, b) => b.closedAt - a.closedAt);
+  const res = i => i.status === 'finished' ? ['fin', 'Finished'] : i.status === 'retired' ? ['fin', 'Played out'] : ['drp', 'Dropped'];
   document.getElementById('history').innerHTML = closed.length ? `<div class="table-wrap"><table>
     <tr><th>Title</th><th>Type</th><th>Result</th><th>Date</th><th>Took</th></tr>
-    ${closed.map(i => `<tr><td>${esc(i.title)}${i.reason ? `<div class="hint">${esc(i.reason)}</div>` : ''}</td>
-      <td>${CATS[i.cat].one}</td>
-      <td class="${i.status === 'finished' ? 'fin' : 'drp'}">${i.status === 'finished' ? 'Finished' : 'Dropped'}</td>
+    ${closed.map(i => { const [cls, txt] = res(i); return `<tr><td>${esc(i.title)}${i.reason ? `<div class="hint">${esc(i.reason)}</div>` : ''}</td>
+      <td>${CATS[i.cat].one}${isTime(i) ? ' (audio)' : ''}</td>
+      <td class="${cls}">${txt}</td>
       <td>${fmtDate(i.closedAt)}</td>
-      <td>${i.startedAt ? plural(Math.max(1, Math.ceil((i.closedAt - i.startedAt) / DAY)), 'day') : '–'}</td></tr>`).join('')}
+      <td>${i.startedAt ? plural(Math.max(1, Math.ceil((i.closedAt - i.startedAt) / DAY)), 'day') : '–'}</td></tr>`; }).join('')}
   </table></div>` : `<p class="empty">Nothing finished or dropped yet.</p>`;
 }
 
@@ -394,27 +531,62 @@ function renderLimits() {
   }).join('');
 }
 
-function render() { renderStats(); renderAlerts(); renderBoard(); renderHistory(); renderLimits(); }
+function render() { renderStats(); renderAlerts(); renderBoard(); renderWatchlist(); renderHistory(); renderLimits(); }
 
-// ---------- events ----------
-const catSel = document.getElementById('add-cat');
-catSel.innerHTML = Object.entries(CATS).map(([c, m]) => `<option value="${c}">${m.one}</option>`).join('');
-const totalInput = document.getElementById('add-total');
-const syncUnit = () => { totalInput.placeholder = `Total ${CATS[catSel.value].unit} (optional)`; };
-catSel.addEventListener('change', syncUnit); syncUnit();
+// ---------- add dialog ----------
+const addDlg = document.getElementById('add-dialog');
+const addForm = document.getElementById('add-form');
+const $ = id => document.getElementById(id);
+const radio = name => (addForm.querySelector(`input[name="${name}"]:checked`) || {}).value;
 
-document.getElementById('add-form').addEventListener('submit', e => {
+function syncAddForm() {
+  const cat = $('add-cat').value, fmt = radio('book-format'), kind = radio('game-kind');
+  addForm.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== cat; });
+  addForm.querySelectorAll('[data-format]').forEach(el => { el.hidden = el.dataset.format !== fmt; });
+  addForm.querySelectorAll('[data-kind]').forEach(el => { el.hidden = el.dataset.kind !== kind; });
+  $('add-submit').textContent = cat === 'film' ? 'Add to watchlist' : 'Add to queue';
+  $('add-error').textContent = '';
+}
+addForm.addEventListener('change', syncAddForm);
+$('open-add').addEventListener('click', () => {
+  addForm.reset(); syncAddForm(); addDlg.showModal(); $('add-title').focus();
+});
+$('add-cancel').addEventListener('click', () => addDlg.close());
+
+addForm.addEventListener('submit', e => {
   e.preventDefault();
-  const t = document.getElementById('add-title');
-  const title = t.value.trim(); if (!title) return;
-  addItem(title, catSel.value, Number(totalInput.value) || null);
-  t.value = ''; totalInput.value = ''; t.focus();
+  const err = msg => { $('add-error').textContent = msg; };
+  const title = $('add-title').value.trim();
+  const cat = $('add-cat').value;
+  if (!title) return err('Give it a name.');
+  const num = id => Math.max(0, Math.round(Number($(id).value) || 0));
+
+  if (cat === 'film') {
+    act(() => state.watchlist.push({ id: newId(), title, watched: false, addedAt: Date.now(), watchedAt: null }));
+    addDlg.close(); return;
+  }
+  const it = { id: newId(), title, cat, total: null, current: 0, status: 'queue',
+    addedAt: Date.now(), startedAt: null, touchedAt: null, closedAt: null, reason: null };
+  if (cat === 'book') {
+    it.format = radio('book-format');
+    if (it.format === 'read') { it.total = num('add-pages'); if (!it.total) return err('Enter the number of pages.'); }
+    else { it.total = num('add-hours') * 60 + Math.min(59, num('add-mins')); if (!it.total) return err('Enter how long the audiobook is.'); }
+  } else if (cat === 'show') {
+    it.total = num('add-eps'); if (!it.total) return err('Enter the number of episodes.');
+  } else if (cat === 'game') {
+    it.kind = radio('game-kind');
+    if (it.kind === 'story') it.total = num('add-game-hours') || null;
+    else it.goal = $('add-goal').value.trim() || null;
+  }
+  act(() => state.items.push(it));
+  addDlg.close();
 });
 
-const dropDlg = document.getElementById('drop-dialog');
-const reasonEl = document.getElementById('drop-reason');
+// ---------- other events ----------
+const dropDlg = $('drop-dialog');
+const reasonEl = $('drop-reason');
 let dropId = null;
-reasonEl.addEventListener('input', () => { document.getElementById('drop-ok').disabled = reasonEl.value.trim().length < 3; });
+reasonEl.addEventListener('input', () => { $('drop-ok').disabled = reasonEl.value.trim().length < 3; });
 dropDlg.addEventListener('close', () => {
   const reason = reasonEl.value.trim();
   if (dropDlg.returnValue === 'ok' && dropId && reason.length >= 3) drop(dropId, reason);
@@ -422,6 +594,7 @@ dropDlg.addEventListener('close', () => {
 });
 
 let confirmTimer = null;
+function resetConfirm(b) { b.classList.remove('confirming'); b.textContent = b.dataset.label; }
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const { act: a, id, cat } = b.dataset;
@@ -429,48 +602,59 @@ document.addEventListener('click', e => {
   else if (a === 'finish') {
     if (b.classList.contains('confirming')) { clearTimeout(confirmTimer); finish(id); }
     else {
-      document.querySelectorAll('button.confirming').forEach(x => { x.classList.remove('confirming'); x.textContent = 'Finished'; });
+      document.querySelectorAll('button.confirming').forEach(resetConfirm);
       b.classList.add('confirming'); b.textContent = 'Confirm';
       clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(() => { b.classList.remove('confirming'); b.textContent = 'Finished'; }, 4000);
+      confirmTimer = setTimeout(() => resetConfirm(b), 4000);
     }
   }
   else if (a === 'drop') {
     dropId = id;
-    document.getElementById('drop-title').textContent = find(id).title;
-    reasonEl.value = ''; document.getElementById('drop-ok').disabled = true;
+    $('drop-title').textContent = find(id).title;
+    reasonEl.value = ''; $('drop-ok').disabled = true;
     dropDlg.showModal(); reasonEl.focus();
   }
   else if (a === 'touch') { const it = find(id); if (it) act(() => { it.touchedAt = Date.now(); }); }
   else if (a === 'remove') act(() => { state.items = state.items.filter(i => !(i.id === id && i.status === 'queue')); });
+  else if (a === 'remove-film') act(() => { state.watchlist = state.watchlist.filter(f => f.id !== id); });
   else if (a === 'lower') setLimit(cat, state.limits[cat].value - 1);
   else if (a === 'cancel-raise') act(() => { state.limits[cat].pending = null; });
-  else if (a === 'set-limit') setLimit(cat, document.getElementById('lim-' + cat).value);
+  else if (a === 'set-limit') setLimit(cat, $('lim-' + cat).value);
 });
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.dataset && el.dataset.act === 'progress') setProgress(el.dataset.id, el.value);
+  if (!el.dataset) return;
+  if (el.dataset.act === 'progress') {
+    const it = find(el.dataset.id); if (!it) return;
+    if (isTime(it)) {
+      const h = Math.max(0, Number($('ph-' + it.id).value) || 0), m = Math.max(0, Number($('pm-' + it.id).value) || 0);
+      setProgress(it.id, h * 60 + m);
+    } else setProgress(it.id, el.value);
+  } else if (el.dataset.act === 'watched') {
+    const f = state.watchlist.find(x => x.id === el.dataset.id); if (!f) return;
+    act(() => { f.watched = el.checked; f.watchedAt = el.checked ? Date.now() : null; });
+  }
 });
 
-document.getElementById('export').addEventListener('click', async () => {
+$('export').addEventListener('click', async () => {
   const data = JSON.stringify(state, null, 2);
   const filename = `finish-it-backup-${new Date().toISOString().slice(0, 10)}.json`;
   let dl = null;
   try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) {}
   if (!dl) { setStatus("Backups can't be saved from this view. Open the page in a browser to export.", true); return; }
   try { await dl.save({ filename, data: new Blob([data], { type: 'application/json' }) }); setStatus('Backup exported.'); }
-  catch (e) { if (e && e.code !== 'declined' && e.code !== 'cancelled') setStatus('Could not save the backup file.', true); }
+  catch (e) { if (e && e.code !== 'declined') setStatus('Could not save the backup file.', true); }
 });
 
-const importDlg = document.getElementById('import-dialog');
+const importDlg = $('import-dialog');
 let pendingImport = null;
-document.getElementById('import').addEventListener('change', async e => {
+$('import').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const s = JSON.parse(await f.text());
     if (!s || !Array.isArray(s.items)) throw new Error('bad');
     pendingImport = s;
-    document.getElementById('import-text').textContent = `This replaces everything on your list with the backup (${plural(s.items.length, 'item')}).`;
+    $('import-text').textContent = `This replaces everything on your list with the backup (${plural(s.items.length, 'item')}).`;
     importDlg.showModal();
   } catch (err) { setStatus('That file is not a Finish It backup.', true); }
 });
