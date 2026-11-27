@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish It</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Finish It</h1>
+  <p class="tag">Finish or drop before you start something new.</p>
+  <div id="stats" class="stats"></div>
+</header>
+
+<main>
+  <section id="alerts"></section>
+
+  <section class="card">
+    <h2>Add something</h2>
+    <form id="add-form">
+      <input id="add-title" placeholder="Title" required maxlength="120">
+      <select id="add-cat"></select>
+      <input id="add-total" type="number" min="1" placeholder="Total (optional)">
+      <button type="submit">Add to queue</button>
+    </form>
+    <p class="hint">Everything new goes into the queue. Starting it is a separate decision.</p>
+  </section>
+
+  <section id="board" class="board"></section>
+
+  <section class="card">
+    <details>
+      <summary><h2>History</h2></summary>
+      <div id="history"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary><h2>Limits &amp; data</h2></summary>
+      <p class="hint">Lowering a limit is instant. Raising one takes 7 days to kick in.</p>
+      <div id="limits"></div>
+      <div class="row">
+        <button id="export">Export backup</button>
+        <label class="btn">Import backup<input id="import" type="file" accept="application/json" hidden></label>
+      </div>
+      <p class="hint">Data lives only in this browser. Export a backup now and then.</p>
+    </details>
+  </section>
+</main>
+
+<dialog id="drop-dialog">
+  <form method="dialog" id="drop-form">
+    <h3>Drop <span id="drop-title"></span>?</h3>
+    <p class="hint">Dropping is fine. Leaving it half-done for ever isn't. Say why.</p>
+    <textarea id="drop-reason" required minlength="3" rows="3" placeholder="e.g. Not enjoying it after 10 hours"></textarea>
+    <div class="row">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" class="danger">Drop it</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
